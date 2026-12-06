@@ -5,8 +5,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/url"
+	"time"
 
-	"single-file-completion/internal/database/auctionLot"
+	"single-file-completion/internal/database/fileblob"
 
 	"github.com/aws/aws-lambda-go/events"
 	"github.com/aws/aws-lambda-go/lambda"
@@ -15,6 +16,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
+// todo manage secretCache when secret expires in the middle of running application
 var (
 	secretCache, _ = secretcache.New()
 	// todo make secretName dynamic, maybe from environment variable
@@ -40,8 +42,6 @@ func init() {
 	if err != nil {
 		panic(fmt.Sprintf("cannot connect to db %v", err))
 	}
-
-	// dbConn=dbConnection
 }
 
 func main() {
@@ -60,10 +60,8 @@ func PollSingleFileCompletionEvent(ctx context.Context, event events.SQSEvent) (
 		return nil, err
 	}
 	fmt.Println(string(eventJson))
-	// fmt.Println(event.Records)
 
 	for _, record := range event.Records {
-		// fmt.Println(record)
 		messageId := processMessage(record)
 		if messageId != "" {
 			batchItemFailures = append(batchItemFailures, map[string]any{
@@ -89,37 +87,24 @@ func processMessage(record events.SQSMessage) string {
 	for _, s3Record := range s3Event.Records {
 		fmt.Println(s3Record.S3.Object.Key)
 		objectKeyUUID := uuid.MustParse(s3Record.S3.Object.Key)
-		err = auctionLot.New(dbConn).CommitSingleFileUpload(context.TODO(), objectKeyUUID)
+		err = fileblob.New(dbConn).CommitSingleFileUpload(context.TODO(), objectKeyUUID)
 		if err != nil {
 			return record.MessageId
 		}
 	}
 
-	// fmt.Printf("Processed message %s\n", record.Body)
-	// TODO: Do interesting work based on the new message
-	// return nil
 	return ""
 }
 
 func ConnectToDB(storedSecret storedSecret) (*pgx.Conn, error) {
 	// todo make database connection url dynamic, maybe from environment variable
 	databaseUrl := fmt.Sprintf("postgres://%s:%s@file-upload-db.cd8cmm6ks70a.ap-south-1.rds.amazonaws.com:5432/auction_db?sslmode=require", storedSecret.Username, url.QueryEscape(storedSecret.Password))
-	conn, err := pgx.Connect(context.Background(), databaseUrl)
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	conn, err := pgx.Connect(ctx, databaseUrl)
 	if err != nil {
-		// fmt.Fprintf(os.Stderr, "Unable to connect to database:%v\n", err)
-		// os.Exit(1)
 		return nil, err
 	}
-
-	// ctx := context.Background()
-
-	// pingErr := conn.Ping(ctx)
-
-	// if pingErr != nil {
-	// fmt.Println("Cannot ping to database")
-	// os.Exit(1)
-	// return nil,err
-	// }
 
 	return conn, nil
 }

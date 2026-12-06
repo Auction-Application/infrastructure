@@ -5,8 +5,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/url"
+	"time"
 
-	"multi-part-completion/internal/database/auctionLot"
+	"multi-part-completion/internal/database/fileblob"
 
 	"github.com/aws/aws-lambda-go/events"
 	"github.com/aws/aws-lambda-go/lambda"
@@ -15,6 +16,7 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
+// todo manage secretCache when secret expires in the middle of running application
 var (
 	secretCache, _ = secretcache.New()
 	// todo make secretName dynamic, maybe from environment variable
@@ -36,12 +38,10 @@ func init() {
 	if err != nil {
 		panic(fmt.Sprintf("cannot unmarshal json %v", err))
 	}
-	dbConn, err = ConnectToDB(storedSecret)
+	dbConn, err = CreateDBConnection(storedSecret)
 	if err != nil {
 		panic(fmt.Sprintf("cannot connect to db %v", err))
 	}
-
-	// dbConn=dbConnection
 }
 
 func main() {
@@ -54,23 +54,6 @@ type storedSecret struct {
 }
 
 func PollMultiPartCompletionEvent(ctx context.Context, event events.SQSEvent) (map[string]any, error) {
-	// sqsBatchErrorResponse := map[string]any{
-	// 	"batchItemFailures": []map[string]any{
-	// 		{"itemIdentifier": nil},
-	// 	},
-	// }
-
-	// secretValue, err := secretCache.GetSecretString(secretName)
-	// if err != nil {
-	// 	return sqsBatchErrorResponse, nil
-	// }
-	// var storedSecret storedSecret
-
-	// err = json.Unmarshal([]byte(secretValue), &storedSecret)
-	// if err != nil {
-	// 	return sqsBatchErrorResponse, nil
-	// }
-
 	batchItemFailures := []map[string]any{}
 	eventJson, err := json.Marshal(event)
 	if err != nil {
@@ -80,7 +63,6 @@ func PollMultiPartCompletionEvent(ctx context.Context, event events.SQSEvent) (m
 	// fmt.Println(event.Records)
 
 	for _, record := range event.Records {
-		// fmt.Println(record)
 		messageId := processMessage(record)
 		if messageId != "" {
 			batchItemFailures = append(batchItemFailures, map[string]any{
@@ -106,37 +88,24 @@ func processMessage(record events.SQSMessage) string {
 	for _, s3Record := range s3Event.Records {
 		fmt.Println(s3Record.S3.Object.Key)
 		objectKeyUUID := uuid.MustParse(s3Record.S3.Object.Key)
-		err = auctionLot.New(dbConn).CommitMultiPartUpload(context.TODO(), objectKeyUUID)
+		err = fileblob.New(dbConn).CommitMultiPartUpload(context.TODO(), objectKeyUUID)
 		if err != nil {
 			return record.MessageId
 		}
 	}
 
-	// fmt.Printf("Processed message %s\n", record.Body)
-	// TODO: Do interesting work based on the new message
-	// return nil
 	return ""
 }
 
-func ConnectToDB(storedSecret storedSecret) (*pgx.Conn, error) {
+func CreateDBConnection(secret storedSecret) (*pgx.Conn, error) {
 	// todo make database connection url dynamic, maybe from environment variable
-	databaseUrl := fmt.Sprintf("postgres://%s:%s@file-upload-db.cd8cmm6ks70a.ap-south-1.rds.amazonaws.com:5432/auction_db?sslmode=require", storedSecret.Username, url.QueryEscape(storedSecret.Password))
-	conn, err := pgx.Connect(context.Background(), databaseUrl)
+	databaseUrl := fmt.Sprintf("postgres://%s:%s@file-upload-db.cd8cmm6ks70a.ap-south-1.rds.amazonaws.com:5432/auction_db?sslmode=require", secret.Username, url.QueryEscape(secret.Password))
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	conn, err := pgx.Connect(ctx, databaseUrl)
 	if err != nil {
-		// fmt.Fprintf(os.Stderr, "Unable to connect to database:%v\n", err)
-		// os.Exit(1)
 		return nil, err
 	}
-
-	// ctx := context.Background()
-
-	// pingErr := conn.Ping(ctx)
-
-	// if pingErr != nil {
-	// fmt.Println("Cannot ping to database")
-	// os.Exit(1)
-	// return nil,err
-	// }
 
 	return conn, nil
 }
