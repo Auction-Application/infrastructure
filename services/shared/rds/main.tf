@@ -38,7 +38,7 @@ resource "aws_db_parameter_group" "cdc_stream" {
   }
   parameter {
     name         = "max_slot_wal_keep_size"
-    value        = "4096"
+    value        = "8192"
     apply_method = "pending-reboot"
   }
 
