@@ -11,13 +11,14 @@ import (
 
 	"github.com/aws/aws-lambda-go/events"
 	"github.com/aws/aws-lambda-go/lambda"
-	"github.com/aws/aws-secretsmanager-caching-go/secretcache"
+	"github.com/aws/aws-secretsmanager-caching-go/v2/secretcache"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
 
 // todo manage secretCache when secret expires in the middle of running application
 var (
+	// todo handle error return of secretcache.New()
 	secretCache, _ = secretcache.New()
 	// todo make secretName dynamic, maybe from environment variable
 	secretName = "rds!db-4fd2be6c-d63e-46e3-b153-0be11971a74c"
