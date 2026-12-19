@@ -1,20 +1,23 @@
 resource "aws_security_group" "rds_sg" {
   name        = "rds_sg"
-  description = "Allow tcp 5432 for psql for all inbound traffic and outbound is all protocols"
+  description = "Allow access from only rds proxy"
 }
 
-resource "aws_vpc_security_group_ingress_rule" "allow_psql_ingress" {
-  security_group_id = aws_security_group.rds_sg.id
-  from_port         = 5432
-  to_port           = 5432
-  ip_protocol       = "tcp"
-  cidr_ipv4         = "0.0.0.0/0"
+resource "aws_vpc_security_group_ingress_rule" "allow_rds_ingress" {
+  security_group_id            = aws_security_group.rds_sg.id
+  from_port                    = aws_db_instance.file_uploader_db.port
+  to_port                      = aws_db_instance.file_uploader_db.port
+  ip_protocol                  = "tcp"
+  referenced_security_group_id = aws_security_group.rds_proxy_sg.id
+
 }
 
-resource "aws_vpc_security_group_egress_rule" "allow_all_egress" {
-  security_group_id = aws_security_group.rds_sg.id
-  ip_protocol       = -1
-  cidr_ipv4         = "0.0.0.0/0"
+resource "aws_vpc_security_group_egress_rule" "allow_rds_egress" {
+  security_group_id            = aws_security_group.rds_sg.id
+  from_port                    = aws_db_instance.file_uploader_db.port
+  to_port                      = aws_db_instance.file_uploader_db.port
+  ip_protocol                  = "tcp"
+  referenced_security_group_id = aws_security_group.rds_proxy_sg.id
 }
 
 resource "aws_db_parameter_group" "cdc_stream" {
@@ -48,11 +51,11 @@ resource "aws_db_parameter_group" "cdc_stream" {
 }
 
 
-resource "aws_db_instance" "auction_db" {
-  identifier                  = "file-upload-db"
+resource "aws_db_instance" "file_uploader_db" {
+  identifier                  = "file-uploader-db"
   allocated_storage           = 10
   max_allocated_storage       = 20
-  db_name                     = "auction_db"
+  db_name                     = "file_uploader_db"
   engine                      = "postgres"
   auto_minor_version_upgrade  = true
   skip_final_snapshot         = true
@@ -61,7 +64,7 @@ resource "aws_db_instance" "auction_db" {
   network_type                = "IPV4"
   manage_master_user_password = true
   engine_version              = 18
-  username                    = "auction_app"
+  username                    = "filer_uploader_user"
   port                        = 5432
   vpc_security_group_ids      = [aws_security_group.rds_sg.id]
   parameter_group_name        = aws_db_parameter_group.cdc_stream.name
