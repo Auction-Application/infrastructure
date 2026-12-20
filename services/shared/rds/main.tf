@@ -62,15 +62,24 @@ resource "aws_db_parameter_group" "cdc_stream" {
 
 
 resource "aws_db_instance" "file_uploader_db" {
-  identifier                  = "file-uploader-db"
-  allocated_storage           = 10
-  max_allocated_storage       = 20
-  db_name                     = "file_uploader_db"
-  engine                      = "postgres"
-  auto_minor_version_upgrade  = true
-  skip_final_snapshot         = true
-  publicly_accessible         = true
-  instance_class              = "db.t4g.micro"
+  identifier                 = "file-uploader-db"
+  allocated_storage          = 10
+  max_allocated_storage      = 20
+  db_name                    = "file_uploader_db"
+  engine                     = "postgres"
+  auto_minor_version_upgrade = true
+  skip_final_snapshot        = true
+  publicly_accessible        = true
+  instance_class             = "db.t4g.micro"
+
+  # todo use this, especially gp3 storage. It is cheap. Other are only default values written to be explicit except 'storage_type="gp3"'
+  # storage_type                 = "gp3"
+  # multi_az                     = false
+  # backup_retention_period      = 0
+  # deletion_protection          = false
+  # performance_insights_enabled = false
+  # monitoring_interval          = 0
+  #-------------------------------------------------------------------
   network_type                = "IPV4"
   manage_master_user_password = true
   engine_version              = 18
