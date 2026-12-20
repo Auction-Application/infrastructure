@@ -25,7 +25,7 @@ data "aws_iam_policy_document" "lambda_secret_manager_access_rds_docx" {
       "secretsmanager:DescribeSecret"
     ]
     # todo rds is in a separate terraform state, use input variable 
-    resources = ["arn:aws:secretsmanager:ap-south-1:433154991296:secret:rds!db-4fd2be6c-d63e-46e3-b153-0be11971a74c-9Twsi5"]
+    resources = ["arn:aws:secretsmanager:ap-south-1:433154991296:secret:rds!db-7228d609-85d4-48d8-87e4-c6cf8ad38285-ZImDo1"]
   }
 }
 

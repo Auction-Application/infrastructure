@@ -21,7 +21,7 @@ var (
 	// todo handle error return of secretcache.New()
 	secretCache, _ = secretcache.New()
 	// todo make secretName dynamic, maybe from environment variable
-	secretName = "rds!db-4fd2be6c-d63e-46e3-b153-0be11971a74c"
+	secretName = "rds!db-7228d609-85d4-48d8-87e4-c6cf8ad38285"
 )
 
 var dbConn *pgx.Conn
@@ -100,7 +100,7 @@ func processMessage(record events.SQSMessage) string {
 
 func CreateDBConnection(secret storedSecret) (*pgx.Conn, error) {
 	// todo make database connection url dynamic, maybe from environment variable
-	databaseUrl := fmt.Sprintf("postgres://%s:%s@file-upload-db.cd8cmm6ks70a.ap-south-1.rds.amazonaws.com:5432/auction_db?sslmode=require", secret.Username, url.QueryEscape(secret.Password))
+	databaseUrl := fmt.Sprintf("postgres://%s:%s@file-uploader-db.cd8cmm6ks70a.ap-south-1.rds.amazonaws.com:5432/file_uploader_db?sslmode=require", secret.Username, url.QueryEscape(secret.Password))
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	conn, err := pgx.Connect(ctx, databaseUrl)
